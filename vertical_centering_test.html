@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>垂直居中测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #f0f0f0;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+        }
+        .video-container {
+            position: relative;
+            display: inline-block;
+            margin-right: 20px;
+        }
+        #video {
+            width: 400px;
+            height: 300px;
+            border: 2px solid #333;
+        }
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 400px;
+            height: 300px;
+            pointer-events: none;
+        }
+        .info {
+            display: inline-block;
+            vertical-align: top;
+            width: 400px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        .btn {
+            background: #007bff;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        .status {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .status.good { background: #d4edda; color: #155724; }
+        .status.warning { background: #fff3cd; color: #856404; }
+        .status.error { background: #f8d7da; color: #721c24; }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 10px 0;
+        }
+        .metric {
+            background: #e9ecef;
+            padding: 8px;
+            border-radius: 4px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 垂直居中判定测试</h1>
+        
+        <div class="video-container">
+            <video id="video" autoplay playsinline></video>
+            <canvas id="overlay"></canvas>
+        </div>
+        
+        <div class="info">
+            <button id="startBtn" class="btn">开始测试</button>
+            <button id="stopBtn" class="btn" disabled>停止测试</button>
+            
+            <div id="faceStatus" class="status">等待开始检测</div>
+            
+            <h3>📊 垂直居中详细信息</h3>
+            <div class="grid">
+                <div class="metric">
+                    <strong>人脸中心Y</strong><br>
+                    <span id="faceCenterY">--</span>
+                </div>
+                <div class="metric">
+                    <strong>图像中心Y</strong><br>
+                    <span id="imageCenterY">150</span>
+                </div>
+                <div class="metric">
+                    <strong>原始偏移</strong><br>
+                    <span id="originalOffset">--</span>
+                </div>
+                <div class="metric">
+                    <strong>调整后偏移</strong><br>
+                    <span id="adjustedOffset">--</span>
+                </div>
+                <div class="metric">
+                    <strong>理想位置Y</strong><br>
+                    <span id="idealY">135</span>
+                </div>
+                <div class="metric">
+                    <strong>容忍度</strong><br>
+                    <span id="tolerance">12%</span>
+                </div>
+            </div>
+            
+            <h3>🎯 判定结果</h3>
+            <div id="verticalResult" class="status">未开始</div>
+            
+            <h3>📏 算法说明</h3>
+            <p><strong>理想位置：</strong>人脸中心稍微偏上5%（Y=135）</p>
+            <p><strong>容忍度：</strong>±12%</p>
+            <p><strong>判定方式：</strong>|实际偏移 - 理想偏移| ≤ 容忍度</p>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const overlay = document.getElementById('overlay');
+        const ctx = overlay.getContext('2d');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        
+        let stream = null;
+        let isDetecting = false;
+        let detectionInterval = null;
+
+        startBtn.addEventListener('click', startDetection);
+        stopBtn.addEventListener('click', stopDetection);
+
+        async function startDetection() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 400, height: 300 }
+                });
+                
+                video.srcObject = stream;
+                overlay.width = 400;
+                overlay.height = 300;
+                
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                isDetecting = true;
+                
+                detectionInterval = setInterval(detectAndAnalyze, 200);
+                updateStatus('检测已开始', 'good');
+                
+            } catch (error) {
+                updateStatus('无法启动摄像头: ' + error.message, 'error');
+            }
+        }
+
+        function stopDetection() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+            
+            if (detectionInterval) {
+                clearInterval(detectionInterval);
+            }
+            
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            isDetecting = false;
+            
+            ctx.clearRect(0, 0, overlay.width, overlay.height);
+            updateStatus('检测已停止', 'warning');
+        }
+
+        function detectAndAnalyze() {
+            if (!isDetecting) return;
+            
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCanvas.width = 400;
+            tempCanvas.height = 300;
+            
+            tempCtx.drawImage(video, 0, 0, 400, 300);
+            const imageData = tempCtx.getImageData(0, 0, 400, 300);
+            const data = imageData.data;
+            
+            // 简化的人脸检测
+            let skinPixels = [];
+            
+            for (let y = 0; y < 300; y += 4) {
+                for (let x = 0; x < 400; x += 4) {
+                    const idx = (y * 400 + x) * 4;
+                    const r = data[idx];
+                    const g = data[idx + 1];
+                    const b = data[idx + 2];
+                    
+                    if (isSkinColor(r, g, b)) {
+                        skinPixels.push({x: x, y: y});
+                    }
+                }
+            }
+            
+            if (skinPixels.length < 20) {
+                updateStatus('未检测到人脸', 'error');
+                clearInfo();
+                ctx.clearRect(0, 0, overlay.width, overlay.height);
+                return;
+            }
+            
+            // 计算人脸中心
+            let centerY = 0;
+            for (let pixel of skinPixels) {
+                centerY += pixel.y;
+            }
+            centerY /= skinPixels.length;
+            
+            // 分析垂直居中
+            analyzeVerticalCentering(centerY);
+        }
+
+        function isSkinColor(r, g, b) {
+            return (r > 95 && g > 40 && b > 20 && 
+                   Math.max(r, g, b) - Math.min(r, g, b) > 15 &&
+                   Math.abs(r - g) > 15 && r > g && r > b);
+        }
+
+        function analyzeVerticalCentering(faceCenterY) {
+            const imageCenterY = 150;
+            const idealOffset = 0.05; // 理想偏移5%
+            const tolerance = 0.12; // 容忍度12%
+            
+            // 计算原始偏移
+            const originalOffset = Math.abs(faceCenterY - imageCenterY) / 300;
+            
+            // 计算理想位置
+            const idealY = imageCenterY - (300 * idealOffset);
+            
+            // 计算调整后偏移
+            const adjustedOffset = Math.abs((faceCenterY - idealY) / 300);
+            
+            // 判定结果
+            const isVerticalCentered = adjustedOffset <= tolerance;
+            
+            // 更新显示
+            document.getElementById('faceCenterY').textContent = faceCenterY.toFixed(1);
+            document.getElementById('originalOffset').textContent = (originalOffset * 100).toFixed(1) + '%';
+            document.getElementById('adjustedOffset').textContent = (adjustedOffset * 100).toFixed(1) + '%';
+            document.getElementById('idealY').textContent = idealY.toFixed(1);
+            
+            // 更新判定结果
+            const resultEl = document.getElementById('verticalResult');
+            if (isVerticalCentered) {
+                resultEl.textContent = `✅ 垂直居中合格 (调整后偏移: ${(adjustedOffset * 100).toFixed(1)}%)`;
+                resultEl.className = 'status good';
+            } else {
+                resultEl.textContent = `❌ 垂直居中不合格 (调整后偏移: ${(adjustedOffset * 100).toFixed(1)}%)`;
+                resultEl.className = 'status error';
+            }
+            
+            // 绘制可视化
+            ctx.clearRect(0, 0, overlay.width, overlay.height);
+            
+            // 绘制图像中心线
+            ctx.strokeStyle = 'blue';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(0, imageCenterY);
+            ctx.lineTo(400, imageCenterY);
+            ctx.stroke();
+            
+            // 绘制理想位置线
+            ctx.strokeStyle = 'green';
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(0, idealY);
+            ctx.lineTo(400, idealY);
+            ctx.stroke();
+            
+            // 绘制人脸中心点
+            ctx.fillStyle = isVerticalCentered ? 'green' : 'red';
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            ctx.arc(200, faceCenterY, 8, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // 绘制容忍区域
+            const tolerancePixels = 300 * tolerance;
+            ctx.fillStyle = 'rgba(0, 255, 0, 0.1)';
+            ctx.fillRect(0, idealY - tolerancePixels, 400, tolerancePixels * 2);
+            
+            updateStatus(`检测到人脸 - 垂直居中: ${isVerticalCentered ? '✅' : '❌'}`, 
+                        isVerticalCentered ? 'good' : 'error');
+        }
+
+        function updateStatus(message, type) {
+            const statusEl = document.getElementById('faceStatus');
+            statusEl.textContent = message;
+            statusEl.className = `status ${type}`;
+        }
+
+        function clearInfo() {
+            document.getElementById('faceCenterY').textContent = '--';
+            document.getElementById('originalOffset').textContent = '--';
+            document.getElementById('adjustedOffset').textContent = '--';
+            document.getElementById('verticalResult').textContent = '未开始';
+            document.getElementById('verticalResult').className = 'status';
+        }
+    </script>
+</body>
+</html>

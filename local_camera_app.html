@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>本地证件照检测系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(45deg, #2196F3, #21CBF3);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .main-content {
+            display: flex;
+            min-height: 600px;
+        }
+
+        .camera-section {
+            flex: 2;
+            padding: 30px;
+            background: #f8f9fa;
+        }
+
+        .detection-section {
+            flex: 1;
+            padding: 30px;
+            background: white;
+            border-left: 2px solid #e9ecef;
+        }
+
+        .camera-container {
+            position: relative;
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        #video {
+            width: 100%;
+            height: 400px;
+            object-fit: cover;
+        }
+
+        .camera-placeholder {
+            width: 100%;
+            height: 400px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+            font-size: 1.2em;
+            background: #f0f0f0;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            color: white;
+        }
+
+        .btn-danger {
+            background: linear-gradient(45deg, #f44336, #da190b);
+            color: white;
+        }
+
+        .btn-warning {
+            background: linear-gradient(45deg, #ff9800, #f57c00);
+            color: white;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .status-card {
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border-left: 5px solid #2196F3;
+            background: #e3f2fd;
+            color: #1565c0;
+        }
+
+        .suggestions {
+            margin-top: 20px;
+        }
+
+        .suggestion-item {
+            background: #f8f9fa;
+            padding: 12px 15px;
+            margin: 8px 0;
+            border-radius: 8px;
+            border-left: 4px solid #2196F3;
+        }
+
+        .message-area {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .message-success {
+            background: #e8f5e8;
+            color: #2e7d32;
+            border: 1px solid #4CAF50;
+        }
+
+        .message-error {
+            background: #ffebee;
+            color: #c62828;
+            border: 1px solid #f44336;
+        }
+
+        canvas {
+            display: none;
+        }
+
+        /* 检测条件样式 */
+        .score-section {
+            text-align: center;
+            margin: 20px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .score-display {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        .score-circle {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5em;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(45deg, #f44336, #da190b);
+            transition: all 0.3s ease;
+        }
+
+        .score-circle.good {
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+        }
+
+        .score-circle.medium {
+            background: linear-gradient(45deg, #ff9800, #f57c00);
+        }
+
+        .score-label {
+            font-size: 1.1em;
+            color: #666;
+        }
+
+        .detection-conditions {
+            margin: 20px 0;
+        }
+
+        .condition-group {
+            margin: 15px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #2196F3;
+        }
+
+        .condition-group h5 {
+            margin: 0 0 10px 0;
+            color: #333;
+            font-size: 1.1em;
+        }
+
+        .condition-item {
+            display: flex;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .condition-item:last-child {
+            border-bottom: none;
+        }
+
+        .condition-icon {
+            width: 25px;
+            font-size: 1.2em;
+            margin-right: 10px;
+        }
+
+        .condition-text {
+            flex: 1;
+            font-weight: 500;
+            color: #333;
+        }
+
+        .condition-status {
+            font-size: 0.9em;
+            color: #666;
+            min-width: 80px;
+            text-align: right;
+        }
+
+        .condition-item.passed .condition-icon {
+            color: #4CAF50;
+        }
+
+        .condition-item.passed .condition-icon {
+            color: #4CAF50;
+        }
+
+        .condition-item.failed .condition-icon {
+            color: #f44336;
+        }
+
+        .compliance-summary {
+            margin: 20px 0;
+            padding: 15px;
+            background: #e3f2fd;
+            border-radius: 8px;
+        }
+
+        .progress-container {
+            margin-top: 10px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #e0e0e0;
+            border-radius: 15px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            transition: width 0.3s ease;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        .progress-label {
+            text-align: center;
+            margin-top: 8px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+            }
+
+            .detection-section {
+                border-left: none;
+                border-top: 2px solid #e9ecef;
+            }
+
+            .score-display {
+                flex-direction: column;
+                gap: 10px;
+            }
+
+            .condition-item {
+                flex-wrap: wrap;
+            }
+
+            .condition-status {
+                min-width: auto;
+                width: 100%;
+                text-align: left;
+                margin-top: 5px;
+                font-size: 0.8em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎯 本地证件照检测系统</h1>
+            <p>无需服务器，直接在浏览器中运行的证件照检测</p>
+        </div>
+
+        <div class="main-content">
+            <!-- 摄像头区域 -->
+            <div class="camera-section">
+                <div class="camera-container">
+                    <video id="video" autoplay playsinline style="display: none;"></video>
+                    <div id="camera-placeholder" class="camera-placeholder">
+                        📷 点击"开始检测"启动摄像头
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <button id="start-btn" class="btn btn-primary">🚀 开始检测</button>
+                    <button id="stop-btn" class="btn btn-danger" disabled>⏹️ 停止检测</button>
+                    <button id="capture-btn" class="btn btn-warning" disabled>📸 拍照</button>
+                </div>
+            </div>
+
+            <!-- 检测结果区域 -->
+            <div class="detection-section">
+                <div class="detection-results">
+                    <h3>📊 实时检测结果</h3>
+
+                    <div id="status-card" class="status-card">
+                        <strong>状态：</strong>等待开始检测
+                    </div>
+
+                    <!-- 综合评分 -->
+                    <div class="score-section">
+                        <h4>🎯 综合评分</h4>
+                        <div class="score-display">
+                            <div id="score-circle" class="score-circle">
+                                <span id="score-text">0</span>
+                            </div>
+                            <div class="score-label">分 / 100分</div>
+                        </div>
+                    </div>
+
+                    <!-- 详细检测条件 -->
+                    <div class="detection-conditions">
+                        <h4>📋 检测条件</h4>
+
+                        <!-- 人脸检测 -->
+                        <div class="condition-group">
+                            <h5>👤 人脸检测</h5>
+                            <div class="condition-item" id="face-detected">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">检测到人脸</span>
+                                <span class="condition-status">未检测</span>
+                            </div>
+                            <div class="condition-item" id="single-face">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">单个人脸</span>
+                                <span class="condition-status">未检测</span>
+                            </div>
+                        </div>
+
+                        <!-- 人像位置 -->
+                        <div class="condition-group">
+                            <h5>📍 人像位置</h5>
+                            <div class="condition-item" id="face-centered">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">人脸居中</span>
+                                <span class="condition-status">偏移过大</span>
+                            </div>
+                            <div class="condition-item" id="horizontal-position">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">水平居中</span>
+                                <span class="condition-status">需调整</span>
+                            </div>
+                            <div class="condition-item" id="vertical-position">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">垂直居中</span>
+                                <span class="condition-status">需调整</span>
+                            </div>
+                        </div>
+
+                        <!-- 人像占比 -->
+                        <div class="condition-group">
+                            <h5>📏 人像占比</h5>
+                            <div class="condition-item" id="face-size">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">人脸大小</span>
+                                <span class="condition-status">不合适</span>
+                            </div>
+                            <div class="condition-item" id="height-ratio">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">高度占比</span>
+                                <span class="condition-status">0%</span>
+                            </div>
+                            <div class="condition-item" id="width-ratio">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">宽度占比</span>
+                                <span class="condition-status">0%</span>
+                            </div>
+                            <div class="condition-item" id="aspect-ratio">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">宽高比</span>
+                                <span class="condition-status">0.00</span>
+                            </div>
+                        </div>
+
+                        <!-- 头部姿态 -->
+                        <div class="condition-group">
+                            <h5>🎭 头部姿态</h5>
+                            <div class="condition-item" id="shoulder-level">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">双肩水平</span>
+                                <span class="condition-status">双肩不平</span>
+                            </div>
+                            <div class="condition-item" id="face-forward">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">正视摄像头</span>
+                                <span class="condition-status">未正视</span>
+                            </div>
+                            <div class="condition-item" id="head-level">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">不低头仰头</span>
+                                <span class="condition-status">低头或仰头</span>
+                            </div>
+                        </div>
+
+                        <!-- 背景要求 -->
+                        <div class="condition-group">
+                            <h5>🎨 背景要求</h5>
+                            <div class="condition-item" id="background-color">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">背景颜色</span>
+                                <span class="condition-status">不规范</span>
+                            </div>
+                            <div class="condition-item" id="background-uniform">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">背景均匀</span>
+                                <span class="condition-status">不均匀</span>
+                            </div>
+                        </div>
+
+                        <!-- 光照条件 -->
+                        <div class="condition-group">
+                            <h5>💡 光照条件</h5>
+                            <div class="condition-item" id="lighting-even">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">光照均匀</span>
+                                <span class="condition-status">不均匀</span>
+                            </div>
+                            <div class="condition-item" id="no-shadow">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">无明显阴影</span>
+                                <span class="condition-status">有阴影</span>
+                            </div>
+                        </div>
+
+                        <!-- 图像质量 -->
+                        <div class="condition-group">
+                            <h5>🖼️ 图像质量</h5>
+                            <div class="condition-item" id="image-clear">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">图像清晰</span>
+                                <span class="condition-status">模糊</span>
+                            </div>
+                            <div class="condition-item" id="no-blur">
+                                <span class="condition-icon">❌</span>
+                                <span class="condition-text">无运动模糊</span>
+                                <span class="condition-status">有模糊</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 合规统计 -->
+                    <div class="compliance-summary">
+                        <h4>📈 合规统计</h4>
+                        <div class="progress-container">
+                            <div class="progress-bar">
+                                <div id="progress-fill" class="progress-fill" style="width: 0%">
+                                    <span id="progress-text">0/18</span>
+                                </div>
+                            </div>
+                            <div class="progress-label">已通过条件数 / 总条件数</div>
+                        </div>
+                    </div>
+
+                    <!-- 改进建议 -->
+                    <div class="suggestions">
+                        <h4>💡 改进建议</h4>
+                        <div id="suggestions-list">
+                            <div class="suggestion-item">点击"开始检测"启动摄像头</div>
+                        </div>
+                    </div>
+
+                    <div id="message-area" class="message-area"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <script>
+        // DOM元素
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const startBtn = document.getElementById('start-btn');
+        const stopBtn = document.getElementById('stop-btn');
+        const captureBtn = document.getElementById('capture-btn');
+        const cameraPlaceholder = document.getElementById('camera-placeholder');
+        const statusCard = document.getElementById('status-card');
+        const messageArea = document.getElementById('message-area');
+
+        let stream = null;
+        let isDetecting = false;
+        let faceDetector = null;
+
+        // 检测条件状态
+        let detectionState = {
+            faceDetected: false,
+            singleFace: false,
+            faceCentered: false,
+            horizontalPosition: false,
+            verticalPosition: false,
+            faceSize: false,
+            heightRatio: 0,
+            widthRatio: 0,
+            aspectRatio: 0,
+            shoulderLevel: false,      // 双肩水平
+            faceForward: false,       // 正视摄像头
+            headLevel: false,         // 不低头仰头
+            backgroundColor: false,
+            backgroundUniform: false,
+            lightingEven: false,
+            noShadow: false,
+            imageClear: false,
+            noBlur: false
+        };
+
+        // 按钮事件
+        startBtn.addEventListener('click', startCamera);
+        stopBtn.addEventListener('click', stopCamera);
+        captureBtn.addEventListener('click', capturePhoto);
+
+        // 启动摄像头
+        async function startCamera() {
+            try {
+                // 请求摄像头权限
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        width: { ideal: 640 },
+                        height: { ideal: 480 },
+                        facingMode: 'user'
+                    }
+                });
+
+                video.srcObject = stream;
+                video.style.display = 'block';
+                cameraPlaceholder.style.display = 'none';
+
+                // 更新按钮状态
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                captureBtn.disabled = false;
+                isDetecting = true;
+
+                updateStatus('✅ 摄像头已启动，正在初始化检测...');
+                showMessage('✅ 摄像头启动成功！正在初始化人脸检测...', 'success');
+
+                // 初始化人脸检测
+                await initFaceDetection();
+
+                // 开始检测循环
+                detectLoop();
+
+            } catch (error) {
+                console.error('启动摄像头失败:', error);
+                
+                if (error.name === 'NotAllowedError') {
+                    showMessage('❌ 摄像头权限被拒绝，请在浏览器设置中允许摄像头访问', 'error');
+                } else if (error.name === 'NotFoundError') {
+                    showMessage('❌ 未找到摄像头设备', 'error');
+                } else {
+                    showMessage(`❌ 无法启动摄像头: ${error.message}`, 'error');
+                }
+            }
+        }
+
+        // 停止摄像头
+        function stopCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+
+            video.style.display = 'none';
+            cameraPlaceholder.style.display = 'flex';
+            cameraPlaceholder.textContent = '📷 点击"开始检测"启动摄像头';
+
+            // 更新按钮状态
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            captureBtn.disabled = true;
+            isDetecting = false;
+
+            updateStatus('⏹️ 检测已停止');
+            showMessage('📹 摄像头已关闭', 'success');
+        }
+
+        // 初始化人脸检测
+        async function initFaceDetection() {
+            try {
+                // 检查浏览器是否支持人脸检测API
+                if ('FaceDetector' in window) {
+                    faceDetector = new FaceDetector({
+                        maxDetectedFaces: 5,
+                        fastMode: false
+                    });
+                    console.log('✅ 使用浏览器原生人脸检测API');
+                } else {
+                    console.log('⚠️ 浏览器不支持原生人脸检测，使用简化检测');
+                }
+            } catch (error) {
+                console.log('⚠️ 人脸检测初始化失败，使用简化检测');
+            }
+        }
+
+        // 检测循环（增强版）
+        function detectLoop() {
+            if (!isDetecting) return;
+
+            if (video.videoWidth > 0 && video.videoHeight > 0) {
+                // 执行人脸检测和分析
+                performFaceDetection();
+            } else {
+                updateStatus('⏳ 等待摄像头画面...');
+                resetDetectionState();
+            }
+
+            // 继续检测（提高检测频率）
+            setTimeout(detectLoop, 200);
+        }
+
+        // 执行人脸检测
+        async function performFaceDetection() {
+            try {
+                // 设置canvas尺寸
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+
+                // 绘制当前帧
+                ctx.drawImage(video, 0, 0);
+
+                let faces = [];
+
+                // 尝试使用原生人脸检测
+                if (faceDetector) {
+                    try {
+                        faces = await faceDetector.detect(canvas);
+                    } catch (error) {
+                        // 如果原生检测失败，使用简化检测
+                        faces = performSimpleFaceDetection();
+                    }
+                } else {
+                    // 使用简化检测
+                    faces = performSimpleFaceDetection();
+                }
+
+                // 分析检测结果
+                analyzeFaceDetection(faces);
+
+            } catch (error) {
+                console.error('人脸检测错误:', error);
+                resetDetectionState();
+            }
+        }
+
+        // 改进的人脸检测（基于肤色分布和重心计算）
+        function performSimpleFaceDetection() {
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const data = imageData.data;
+
+            // 肤色检测和位置计算
+            let skinPixels = [];
+            let totalSkinPixels = 0;
+
+            // 扫描图像，找到肤色像素
+            for (let y = 0; y < canvas.height; y += 2) { // 每隔2像素采样，提高性能
+                for (let x = 0; x < canvas.width; x += 2) {
+                    const idx = (y * canvas.width + x) * 4;
+                    const r = data[idx];
+                    const g = data[idx + 1];
+                    const b = data[idx + 2];
+
+                    // 改进的肤色判断算法
+                    if (isSkinColor(r, g, b)) {
+                        skinPixels.push({x: x, y: y, intensity: r + g + b});
+                        totalSkinPixels++;
+                    }
+                }
+            }
+
+            // 如果肤色像素太少，认为没有人脸
+            if (totalSkinPixels < 100) {
+                return [];
+            }
+
+            // 计算肤色像素的重心（人脸中心的近似位置）
+            let centerX = 0;
+            let centerY = 0;
+            let totalWeight = 0;
+
+            for (let pixel of skinPixels) {
+                const weight = pixel.intensity / 255; // 使用亮度作为权重
+                centerX += pixel.x * weight;
+                centerY += pixel.y * weight;
+                totalWeight += weight;
+            }
+
+            if (totalWeight === 0) return [];
+
+            centerX /= totalWeight;
+            centerY /= totalWeight;
+
+            // 计算肤色像素的分布范围
+            let minX = canvas.width, maxX = 0;
+            let minY = canvas.height, maxY = 0;
+
+            for (let pixel of skinPixels) {
+                minX = Math.min(minX, pixel.x);
+                maxX = Math.max(maxX, pixel.x);
+                minY = Math.min(minY, pixel.y);
+                maxY = Math.max(maxY, pixel.y);
+            }
+
+            // 基于分布范围估算人脸框
+            const faceWidth = (maxX - minX) * 1.2; // 稍微扩大范围
+            const faceHeight = (maxY - minY) * 1.3;
+
+            // 确保人脸框不会太小或太大
+            const minSize = Math.min(canvas.width, canvas.height) * 0.1;
+            const maxSize = Math.min(canvas.width, canvas.height) * 0.8;
+
+            const finalWidth = Math.max(minSize, Math.min(maxSize, faceWidth));
+            const finalHeight = Math.max(minSize, Math.min(maxSize, faceHeight));
+
+            // 确保人脸框在图像范围内
+            const x1 = Math.max(0, centerX - finalWidth / 2);
+            const y1 = Math.max(0, centerY - finalHeight / 2);
+            const x2 = Math.min(canvas.width, x1 + finalWidth);
+            const y2 = Math.min(canvas.height, y1 + finalHeight);
+
+            return [{
+                boundingBox: {
+                    x: x1,
+                    y: y1,
+                    width: x2 - x1,
+                    height: y2 - y1
+                }
+            }];
+        }
+
+        // 改进的肤色判断函数
+        function isSkinColor(r, g, b) {
+            // 多种肤色检测算法组合
+
+            // 算法1：基本RGB范围
+            const basic = (r > 95 && g > 40 && b > 20 &&
+                          Math.max(r, g, b) - Math.min(r, g, b) > 15 &&
+                          Math.abs(r - g) > 15 && r > g && r > b);
+
+            // 算法2：YCrCb色彩空间（更准确）
+            const y = 0.299 * r + 0.587 * g + 0.114 * b;
+            const cr = 0.713 * (r - y) + 128;
+            const cb = 0.564 * (b - y) + 128;
+            const ycrcb = (y > 80 && cr > 133 && cr < 173 && cb > 77 && cb < 127);
+
+            // 算法3：HSV色彩空间
+            const max = Math.max(r, g, b);
+            const min = Math.min(r, g, b);
+            const diff = max - min;
+            const v = max / 255;
+            const s = max === 0 ? 0 : diff / max;
+
+            let h = 0;
+            if (diff !== 0) {
+                if (max === r) h = ((g - b) / diff) % 6;
+                else if (max === g) h = (b - r) / diff + 2;
+                else h = (r - g) / diff + 4;
+            }
+            h = h * 60;
+            if (h < 0) h += 360;
+
+            const hsv = (h >= 0 && h <= 50 && s >= 0.23 && s <= 0.68 && v >= 0.35 && v <= 1.0);
+
+            // 组合判断：至少满足两个条件
+            return (basic && ycrcb) || (basic && hsv) || (ycrcb && hsv);
+        }
+
+        // 分析人脸检测结果
+        function analyzeFaceDetection(faces) {
+            // 重置检测状态
+            resetDetectionState();
+
+            if (faces.length === 0) {
+                detectionState.faceDetected = false;
+                detectionState.singleFace = false;
+                updateStatus('❌ 未检测到人脸');
+                updateSuggestions(['请将人脸移入画面中央', '确保光线充足', '面向摄像头']);
+            } else if (faces.length > 1) {
+                detectionState.faceDetected = true;
+                detectionState.singleFace = false;
+                updateStatus('⚠️ 检测到多个人脸');
+                updateSuggestions(['请确保画面中只有一个人', '其他人请离开画面']);
+            } else {
+                // 单个人脸，进行详细分析
+                const face = faces[0];
+                detectionState.faceDetected = true;
+                detectionState.singleFace = true;
+
+                analyzeFacePosition(face);
+                analyzeFaceSize(face);
+                analyzeHeadPose(face);
+                analyzeImageQuality();
+                analyzeBackground();
+
+                updateStatus('✅ 检测到人脸，正在分析...');
+            }
+
+            // 更新UI显示
+            updateDetectionUI();
+        }
+
+        // 分析人脸位置（优化版）
+        function analyzeFacePosition(face) {
+            const bbox = face.boundingBox;
+
+            // 计算人脸中心点
+            const faceCenterX = bbox.x + bbox.width / 2;
+            const faceCenterY = bbox.y + bbox.height / 2;
+
+            // 计算图像中心点
+            const imageCenterX = canvas.width / 2;
+            const imageCenterY = canvas.height / 2;
+
+            // 计算偏移量（相对比例）
+            const horizontalOffset = Math.abs(faceCenterX - imageCenterX) / canvas.width;
+            const verticalOffset = Math.abs(faceCenterY - imageCenterY) / canvas.height;
+
+            // 优化的居中判定标准
+            const horizontalTolerance = 0.08;  // 水平容忍度8%
+            const verticalTolerance = 0.12;    // 垂直容忍度12%（放宽一些）
+
+            // 简单判定水平居中（只有对错）
+            const horizontalCentered = horizontalOffset <= horizontalTolerance;
+
+            // 优化的垂直居中判定
+            // 考虑证件照通常人脸稍微偏上一点是正常的
+            const idealVerticalOffset = 0.05; // 理想情况下人脸中心稍微偏上5%
+            const adjustedVerticalOffset = Math.abs(verticalOffset - idealVerticalOffset);
+            const verticalCentered = adjustedVerticalOffset <= verticalTolerance;
+
+            // 计算居中度评分（0-100）
+            const horizontalScore = Math.max(0, 100 * (1 - horizontalOffset / horizontalTolerance));
+            const verticalScore = Math.max(0, 100 * (1 - verticalOffset / verticalTolerance));
+
+            // 更新检测状态
+            detectionState.horizontalPosition = horizontalCentered;
+            detectionState.verticalPosition = verticalCentered;
+            detectionState.faceCentered = horizontalCentered && verticalCentered;
+
+            // 存储详细信息用于显示
+            detectionState.positionDetails = {
+                horizontalOffset: horizontalOffset,
+                verticalOffset: verticalOffset,
+                adjustedVerticalOffset: adjustedVerticalOffset,
+                horizontalScore: horizontalScore,
+                verticalScore: verticalScore,
+                horizontalTolerance: horizontalTolerance,
+                verticalTolerance: verticalTolerance,
+                faceCenterX: faceCenterX,
+                faceCenterY: faceCenterY,
+                imageCenterX: imageCenterX,
+                imageCenterY: imageCenterY
+            };
+
+            // 调试信息（可在控制台查看）
+            if (Math.random() < 0.05) { // 每20次检测输出一次，避免刷屏
+                console.log('人脸位置检测:', {
+                    人脸中心: `(${faceCenterX.toFixed(1)}, ${faceCenterY.toFixed(1)})`,
+                    图像中心: `(${imageCenterX.toFixed(1)}, ${imageCenterY.toFixed(1)})`,
+                    水平偏移: `${(horizontalOffset * 100).toFixed(1)}%`,
+                    原始垂直偏移: `${(verticalOffset * 100).toFixed(1)}%`,
+                    调整后垂直偏移: `${(adjustedVerticalOffset * 100).toFixed(1)}%`,
+                    水平居中: horizontalCentered ? '✅' : '❌',
+                    垂直居中: verticalCentered ? '✅' : '❌'
+                });
+            }
+        }
+
+        // 分析人脸大小
+        function analyzeFaceSize(face) {
+            const bbox = face.boundingBox;
+
+            // 计算占比
+            detectionState.heightRatio = (bbox.height / canvas.height) * 100;
+            detectionState.widthRatio = (bbox.width / canvas.width) * 100;
+            detectionState.aspectRatio = bbox.width / bbox.height;
+
+            // 判断高度占比（理想范围45%-75%）
+            const heightOK = detectionState.heightRatio >= 45 && detectionState.heightRatio <= 75;
+
+            // 判断宽度占比（理想范围20%-60%）
+            const widthOK = detectionState.widthRatio >= 20 && detectionState.widthRatio <= 60;
+
+            // 判断宽高比（理想范围0.6-0.9）
+            const aspectOK = detectionState.aspectRatio >= 0.6 && detectionState.aspectRatio <= 0.9;
+
+            detectionState.faceSize = heightOK && widthOK && aspectOK;
+        }
+
+        // 分析头部姿态
+        function analyzeHeadPose(face) {
+            const bbox = face.boundingBox;
+            const imageData = ctx.getImageData(bbox.x, bbox.y, bbox.width, bbox.height);
+            const data = imageData.data;
+
+            // 检测双肩水平（基于人脸区域下方的肩部轮廓）
+            detectionState.shoulderLevel = analyzeShoulderLevel(bbox);
+
+            // 检测是否正视摄像头（基于人脸的对称性）
+            detectionState.faceForward = analyzeFacingForward(bbox);
+
+            // 检测是否仰头低头（基于人脸在垂直方向的比例）
+            detectionState.headLevel = analyzeHeadLevel(bbox);
+
+            // 存储详细信息
+            detectionState.poseDetails = {
+                shoulderLevel: detectionState.shoulderLevel,
+                facingForward: detectionState.faceForward,
+                headLevel: detectionState.headLevel
+            };
+        }
+
+        // 分析双肩水平
+        function analyzeShoulderLevel(bbox) {
+            // 检测人脸下方区域的水平线条
+            const shoulderY = bbox.y + bbox.height + 20; // 人脸下方20像素
+            const shoulderHeight = 40; // 检测区域高度
+
+            if (shoulderY + shoulderHeight > canvas.height) {
+                return true; // 如果超出画面，默认为合格
+            }
+
+            const imageData = ctx.getImageData(bbox.x, shoulderY, bbox.width, shoulderHeight);
+            const data = imageData.data;
+
+            // 检测水平边缘
+            let horizontalEdges = 0;
+            let totalEdges = 0;
+
+            for (let y = 1; y < shoulderHeight - 1; y++) {
+                for (let x = 1; x < bbox.width - 1; x++) {
+                    const idx = (y * bbox.width + x) * 4;
+                    const current = data[idx] + data[idx + 1] + data[idx + 2];
+                    const left = data[idx - 4] + data[idx - 3] + data[idx - 2];
+                    const right = data[idx + 4] + data[idx + 5] + data[idx + 6];
+                    const top = data[idx - bbox.width * 4] + data[idx - bbox.width * 4 + 1] + data[idx - bbox.width * 4 + 2];
+                    const bottom = data[idx + bbox.width * 4] + data[idx + bbox.width * 4 + 1] + data[idx + bbox.width * 4 + 2];
+
+                    const horizontalGradient = Math.abs(left - right);
+                    const verticalGradient = Math.abs(top - bottom);
+
+                    if (horizontalGradient > 20 || verticalGradient > 20) {
+                        totalEdges++;
+                        if (horizontalGradient > verticalGradient) {
+                            horizontalEdges++;
+                        }
+                    }
+                }
+            }
+
+            // 如果水平边缘占主导，说明双肩比较水平
+            return totalEdges === 0 || (horizontalEdges / totalEdges) > 0.6;
+        }
+
+        // 分析头部角度
+        function analyzeHeadAngle(bbox) {
+            const imageData = ctx.getImageData(bbox.x, bbox.y, bbox.width, bbox.height);
+            const data = imageData.data;
+
+            // 检测人脸的主要轮廓线
+            let leftEdgeSum = 0, rightEdgeSum = 0;
+            let leftCount = 0, rightCount = 0;
+
+            const centerX = bbox.width / 2;
+
+            for (let y = 0; y < bbox.height; y++) {
+                for (let x = 0; x < bbox.width; x++) {
+                    const idx = (y * bbox.width + x) * 4;
+                    const intensity = data[idx] + data[idx + 1] + data[idx + 2];
+
+                    if (x < centerX) {
+                        leftEdgeSum += intensity;
+                        leftCount++;
+                    } else {
+                        rightEdgeSum += intensity;
+                        rightCount++;
+                    }
+                }
+            }
+
+            const leftAvg = leftCount > 0 ? leftEdgeSum / leftCount : 0;
+            const rightAvg = rightCount > 0 ? rightEdgeSum / rightCount : 0;
+
+            // 检查左右对称性，判断头部是否倾斜
+            const asymmetry = Math.abs(leftAvg - rightAvg) / Math.max(leftAvg, rightAvg);
+
+            return asymmetry < 0.15; // 允许15%的不对称性
+        }
+
+        // 分析是否正视摄像头
+        function analyzeFacingForward(bbox) {
+            // 基于人脸宽高比判断是否正视
+            const aspectRatio = bbox.width / bbox.height;
+
+            // 正视时人脸宽高比应该在合理范围内
+            const isProperAspectRatio = aspectRatio >= 0.6 && aspectRatio <= 0.9;
+
+            // 检测人脸中央区域的对称性
+            const centerSymmetry = analyzeFaceSymmetry(bbox);
+
+            return isProperAspectRatio && centerSymmetry;
+        }
+
+        // 分析人脸对称性
+        function analyzeFaceSymmetry(bbox) {
+            const imageData = ctx.getImageData(bbox.x, bbox.y, bbox.width, bbox.height);
+            const data = imageData.data;
+
+            const centerX = Math.floor(bbox.width / 2);
+            let symmetryScore = 0;
+            let totalComparisons = 0;
+
+            // 比较左右对称的像素
+            for (let y = 0; y < bbox.height; y++) {
+                for (let x = 0; x < centerX; x++) {
+                    const leftIdx = (y * bbox.width + x) * 4;
+                    const rightIdx = (y * bbox.width + (bbox.width - 1 - x)) * 4;
+
+                    const leftIntensity = data[leftIdx] + data[leftIdx + 1] + data[leftIdx + 2];
+                    const rightIntensity = data[rightIdx] + data[rightIdx + 1] + data[rightIdx + 2];
+
+                    const difference = Math.abs(leftIntensity - rightIntensity);
+                    const maxIntensity = Math.max(leftIntensity, rightIntensity);
+
+                    if (maxIntensity > 0) {
+                        symmetryScore += 1 - (difference / maxIntensity);
+                        totalComparisons++;
+                    }
+                }
+            }
+
+            const avgSymmetry = totalComparisons > 0 ? symmetryScore / totalComparisons : 0;
+            return avgSymmetry > 0.7; // 70%的对称性阈值
+        }
+
+        // 分析头部水平（是否仰头低头）
+        function analyzeHeadLevel(bbox) {
+            // 检查人脸在图像中的垂直位置比例
+            const faceTop = bbox.y;
+            const faceBottom = bbox.y + bbox.height;
+            const imageHeight = canvas.height;
+
+            // 计算人脸顶部和底部在图像中的相对位置
+            const topRatio = faceTop / imageHeight;
+            const bottomRatio = faceBottom / imageHeight;
+
+            // 正常情况下，人脸应该在图像的中上部分
+            // 如果人脸过于靠上，可能是低头；过于靠下，可能是仰头
+            const isProperVerticalPosition = topRatio >= 0.1 && topRatio <= 0.4 &&
+                                           bottomRatio >= 0.4 && bottomRatio <= 0.8;
+
+            // 检查人脸的垂直比例是否正常
+            const faceHeightRatio = bbox.height / imageHeight;
+            const isProperHeightRatio = faceHeightRatio >= 0.3 && faceHeightRatio <= 0.7;
+
+            return isProperVerticalPosition && isProperHeightRatio;
+        }
+
+        // 分析图像质量
+        function analyzeImageQuality() {
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const data = imageData.data;
+
+            // 简单的清晰度检测（基于边缘检测）
+            let edgeCount = 0;
+            let totalPixels = 0;
+
+            for (let y = 1; y < canvas.height - 1; y++) {
+                for (let x = 1; x < canvas.width - 1; x++) {
+                    const idx = (y * canvas.width + x) * 4;
+                    const current = data[idx] + data[idx + 1] + data[idx + 2];
+                    const right = data[idx + 4] + data[idx + 5] + data[idx + 6];
+                    const bottom = data[idx + canvas.width * 4] + data[idx + canvas.width * 4 + 1] + data[idx + canvas.width * 4 + 2];
+
+                    const edgeStrength = Math.abs(current - right) + Math.abs(current - bottom);
+                    if (edgeStrength > 30) {
+                        edgeCount++;
+                    }
+                    totalPixels++;
+                }
+            }
+
+            const edgeRatio = edgeCount / totalPixels;
+            detectionState.imageClear = edgeRatio > 0.1; // 清晰度阈值
+            detectionState.noBlur = edgeRatio > 0.08; // 模糊检测阈值
+
+            // 光照均匀性检测
+            let brightness = 0;
+            let brightnessVariance = 0;
+
+            for (let i = 0; i < data.length; i += 4) {
+                const gray = (data[i] + data[i + 1] + data[i + 2]) / 3;
+                brightness += gray;
+            }
+            brightness /= (data.length / 4);
+
+            for (let i = 0; i < data.length; i += 4) {
+                const gray = (data[i] + data[i + 1] + data[i + 2]) / 3;
+                brightnessVariance += Math.pow(gray - brightness, 2);
+            }
+            brightnessVariance /= (data.length / 4);
+
+            detectionState.lightingEven = brightnessVariance < 2000; // 光照均匀性阈值
+            detectionState.noShadow = brightnessVariance < 1500; // 阴影检测阈值
+        }
+
+        // 分析背景
+        function analyzeBackground() {
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const data = imageData.data;
+
+            // 简单的背景颜色分析（检测边缘区域）
+            let backgroundR = 0, backgroundG = 0, backgroundB = 0;
+            let backgroundPixels = 0;
+
+            // 采样边缘像素作为背景
+            const sampleWidth = Math.min(50, canvas.width / 4);
+            const sampleHeight = Math.min(50, canvas.height / 4);
+
+            for (let y = 0; y < sampleHeight; y++) {
+                for (let x = 0; x < canvas.width; x++) {
+                    const idx = (y * canvas.width + x) * 4;
+                    backgroundR += data[idx];
+                    backgroundG += data[idx + 1];
+                    backgroundB += data[idx + 2];
+                    backgroundPixels++;
+                }
+            }
+
+            backgroundR /= backgroundPixels;
+            backgroundG /= backgroundPixels;
+            backgroundB /= backgroundPixels;
+
+            // 判断是否为合适的背景颜色（白色、浅灰、浅蓝）
+            const isWhite = backgroundR > 200 && backgroundG > 200 && backgroundB > 200;
+            const isLightGray = Math.abs(backgroundR - backgroundG) < 20 && Math.abs(backgroundG - backgroundB) < 20 && backgroundR > 180;
+            const isLightBlue = backgroundB > backgroundR && backgroundB > backgroundG && backgroundB > 180;
+
+            detectionState.backgroundColor = isWhite || isLightGray || isLightBlue;
+
+            // 背景均匀性检测
+            let colorVariance = 0;
+            for (let y = 0; y < sampleHeight; y++) {
+                for (let x = 0; x < canvas.width; x++) {
+                    const idx = (y * canvas.width + x) * 4;
+                    const rDiff = Math.abs(data[idx] - backgroundR);
+                    const gDiff = Math.abs(data[idx + 1] - backgroundG);
+                    const bDiff = Math.abs(data[idx + 2] - backgroundB);
+                    colorVariance += rDiff + gDiff + bDiff;
+                }
+            }
+            colorVariance /= backgroundPixels;
+
+            detectionState.backgroundUniform = colorVariance < 30; // 背景均匀性阈值
+        }
+
+        // 重置检测状态
+        function resetDetectionState() {
+            detectionState = {
+                faceDetected: false,
+                singleFace: false,
+                faceCentered: false,
+                horizontalPosition: false,
+                verticalPosition: false,
+                faceSize: false,
+                heightRatio: 0,
+                widthRatio: 0,
+                aspectRatio: 0,
+                shoulderLevel: false,      // 双肩水平
+                faceForward: false,       // 正视摄像头
+                headLevel: false,         // 不低头仰头
+                backgroundColor: false,
+                backgroundUniform: false,
+                lightingEven: false,
+                noShadow: false,
+                imageClear: false,
+                noBlur: false
+            };
+        }
+
+        // 更新检测UI
+        function updateDetectionUI() {
+            // 更新各个检测条件的显示
+            updateConditionItem('face-detected', detectionState.faceDetected, '已检测到', '未检测到');
+            updateConditionItem('single-face', detectionState.singleFace, '单个人脸', '多个人脸');
+
+            // 更新居中检测（简化版）
+            if (detectionState.positionDetails) {
+                const details = detectionState.positionDetails;
+
+                // 综合居中
+                updateConditionItem('face-centered', detectionState.faceCentered,
+                    '居中合格', '偏移过大');
+
+                // 水平居中
+                const horizontalText = detectionState.horizontalPosition ?
+                    `水平居中 (${(details.horizontalOffset * 100).toFixed(1)}%)` :
+                    `左右偏移 (${(details.horizontalOffset * 100).toFixed(1)}%)`;
+                updateConditionItem('horizontal-position', detectionState.horizontalPosition,
+                    horizontalText, horizontalText);
+
+                // 垂直居中
+                const displayVerticalOffset = details.adjustedVerticalOffset || details.verticalOffset;
+                const verticalText = detectionState.verticalPosition ?
+                    `垂直居中 (偏移${(displayVerticalOffset * 100).toFixed(1)}%)` :
+                    `上下偏移 (偏移${(displayVerticalOffset * 100).toFixed(1)}%)`;
+                updateConditionItem('vertical-position', detectionState.verticalPosition,
+                    verticalText, verticalText);
+            } else {
+                // 回退到简单显示
+                updateConditionItem('face-centered', detectionState.faceCentered, '居中合格', '偏移过大');
+                updateConditionItem('horizontal-position', detectionState.horizontalPosition, '水平居中', '左右偏移');
+                updateConditionItem('vertical-position', detectionState.verticalPosition, '垂直居中', '上下偏移');
+            }
+            updateConditionItem('face-size', detectionState.faceSize, '大小合适', '需调整距离');
+
+            // 更新占比显示
+            document.getElementById('height-ratio').querySelector('.condition-status').textContent =
+                `${detectionState.heightRatio.toFixed(1)}%`;
+            updateConditionItem('height-ratio', detectionState.heightRatio >= 45 && detectionState.heightRatio <= 75,
+                '合适', '不合适');
+
+            document.getElementById('width-ratio').querySelector('.condition-status').textContent =
+                `${detectionState.widthRatio.toFixed(1)}%`;
+            updateConditionItem('width-ratio', detectionState.widthRatio >= 20 && detectionState.widthRatio <= 60,
+                '合适', '不合适');
+
+            document.getElementById('aspect-ratio').querySelector('.condition-status').textContent =
+                detectionState.aspectRatio.toFixed(2);
+            updateConditionItem('aspect-ratio', detectionState.aspectRatio >= 0.6 && detectionState.aspectRatio <= 0.9,
+                '合适', '不合适');
+
+            // 更新三个头部姿态条件
+            updateConditionItem('shoulder-level', detectionState.shoulderLevel, '双肩水平', '双肩不平');
+            updateConditionItem('face-forward', detectionState.faceForward, '正视摄像头', '未正视');
+            updateConditionItem('head-level', detectionState.headLevel, '头部水平', '低头或仰头');
+            updateConditionItem('background-color', detectionState.backgroundColor, '颜色合适', '需纯色背景');
+            updateConditionItem('background-uniform', detectionState.backgroundUniform, '背景均匀', '背景不均匀');
+            updateConditionItem('lighting-even', detectionState.lightingEven, '光照均匀', '光照不均');
+            updateConditionItem('no-shadow', detectionState.noShadow, '无明显阴影', '有阴影');
+            updateConditionItem('image-clear', detectionState.imageClear, '图像清晰', '图像模糊');
+            updateConditionItem('no-blur', detectionState.noBlur, '无运动模糊', '有运动模糊');
+
+            // 计算总体评分和合规统计
+            updateOverallScore();
+            updateSuggestionsBasedOnState();
+        }
+
+        // 更新单个条件项（简化版）
+        function updateConditionItem(id, passed, passedText, failedText) {
+            const element = document.getElementById(id);
+            const icon = element.querySelector('.condition-icon');
+            const status = element.querySelector('.condition-status');
+
+            if (passed) {
+                icon.textContent = '✅';
+                status.textContent = passedText;
+                element.className = 'condition-item passed';
+            } else {
+                icon.textContent = '❌';
+                status.textContent = failedText;
+                element.className = 'condition-item failed';
+            }
+        }
+
+        // 更新总体评分
+        function updateOverallScore() {
+            // 计算通过的条件数
+            const conditions = [
+                detectionState.faceDetected,
+                detectionState.singleFace,
+                detectionState.faceCentered,
+                detectionState.horizontalPosition,
+                detectionState.verticalPosition,
+                detectionState.faceSize,
+                detectionState.heightRatio >= 45 && detectionState.heightRatio <= 75,
+                detectionState.widthRatio >= 20 && detectionState.widthRatio <= 60,
+                detectionState.aspectRatio >= 0.6 && detectionState.aspectRatio <= 0.9,
+                detectionState.shoulderLevel,      // 双肩水平
+                detectionState.faceForward,       // 正视摄像头
+                detectionState.headLevel,         // 不低头仰头
+                detectionState.backgroundColor,
+                detectionState.backgroundUniform,
+                detectionState.lightingEven,
+                detectionState.noShadow,
+                detectionState.imageClear,
+                detectionState.noBlur
+            ];
+
+            const passedCount = conditions.filter(c => c).length;
+            const totalCount = conditions.length;
+            const score = Math.round((passedCount / totalCount) * 100);
+
+            // 更新评分显示
+            document.getElementById('score-text').textContent = score;
+            const scoreCircle = document.getElementById('score-circle');
+            scoreCircle.className = 'score-circle';
+
+            if (score >= 85) {
+                scoreCircle.classList.add('good');
+            } else if (score >= 60) {
+                scoreCircle.classList.add('medium');
+            }
+
+            // 更新进度条
+            const progressFill = document.getElementById('progress-fill');
+            const progressText = document.getElementById('progress-text');
+            const percentage = (passedCount / totalCount) * 100;
+
+            progressFill.style.width = percentage + '%';
+            progressText.textContent = `${passedCount}/${totalCount}`;
+
+            // 更新拍照按钮状态
+            if (passedCount >= totalCount * 0.8) { // 80%以上条件通过
+                captureBtn.className = 'btn btn-primary';
+                captureBtn.textContent = '📸 拍照 (可以拍摄)';
+            } else if (passedCount >= totalCount * 0.6) { // 60%以上条件通过
+                captureBtn.className = 'btn btn-warning';
+                captureBtn.textContent = '📸 拍照 (基本可用)';
+            } else {
+                captureBtn.className = 'btn btn-warning';
+                captureBtn.textContent = '📸 拍照 (需要调整)';
+            }
+        }
+
+        // 根据检测状态更新建议（优化版）
+        function updateSuggestionsBasedOnState() {
+            const suggestions = [];
+
+            if (!detectionState.faceDetected) {
+                suggestions.push('🎯 请将人脸移入画面中央');
+                suggestions.push('💡 确保光线充足，面向摄像头');
+                suggestions.push('📏 保持适当距离（50-80厘米）');
+            } else if (!detectionState.singleFace) {
+                suggestions.push('👥 请确保画面中只有一个人');
+                suggestions.push('🚪 其他人请离开画面范围');
+            } else {
+                // 处理位置问题
+                if (detectionState.positionDetails) {
+                    const details = detectionState.positionDetails;
+
+                    if (!detectionState.horizontalPosition) {
+                        const offsetPercent = (details.horizontalOffset * 100).toFixed(1);
+                        suggestions.push(`↔️ 请调整左右位置，当前偏移${offsetPercent}%`);
+                    }
+
+                    if (!detectionState.verticalPosition) {
+                        const displayOffset = details.adjustedVerticalOffset || details.verticalOffset;
+                        const offsetPercent = (displayOffset * 100).toFixed(1);
+                        if (details.verticalOffset > 0.05) {
+                            suggestions.push(`↕️ 人脸位置偏下，请向上调整 (偏移${offsetPercent}%)`);
+                        } else {
+                            suggestions.push(`↕️ 人脸位置偏上，请向下调整 (偏移${offsetPercent}%)`);
+                        }
+                    }
+                }
+
+                // 处理尺寸问题
+                if (detectionState.heightRatio < 45) {
+                    suggestions.push(`📏 人脸过小(${detectionState.heightRatio.toFixed(1)}%)，请靠近摄像头`);
+                } else if (detectionState.heightRatio > 75) {
+                    suggestions.push(`📏 人脸过大(${detectionState.heightRatio.toFixed(1)}%)，请远离摄像头`);
+                } else if (detectionState.heightRatio < 55) {
+                    suggestions.push(`📏 人脸稍小，可适当靠近摄像头`);
+                } else if (detectionState.heightRatio > 65) {
+                    suggestions.push(`📏 人脸稍大，可适当远离摄像头`);
+                }
+
+                // 处理三个头部姿态问题
+                if (!detectionState.shoulderLevel) {
+                    suggestions.push('🏃 请调整坐姿，保持双肩水平');
+                }
+                if (!detectionState.faceForward) {
+                    suggestions.push('👁️ 请正视摄像头，不要左右转头');
+                }
+                if (!detectionState.headLevel) {
+                    suggestions.push('📏 请保持头部水平，不要仰头或低头');
+                }
+
+                // 处理环境问题
+                if (!detectionState.backgroundColor) {
+                    suggestions.push('🎨 请使用白色、浅灰或浅蓝色纯色背景');
+                }
+                if (!detectionState.backgroundUniform) {
+                    suggestions.push('🧹 请确保背景均匀，移除杂物');
+                }
+                if (!detectionState.lightingEven) {
+                    suggestions.push('💡 请调整光照，确保光线均匀无阴影');
+                }
+                if (!detectionState.imageClear) {
+                    suggestions.push('📷 请保持静止，确保图像清晰');
+                }
+            }
+
+            if (suggestions.length === 0) {
+                suggestions.push('🎉 所有条件都已满足，可以拍照了！');
+                suggestions.push('📸 点击拍照按钮保存高质量证件照');
+            }
+
+            updateSuggestions(suggestions.slice(0, 6)); // 最多显示6条建议
+        }
+
+        // 拍照功能
+        function capturePhoto() {
+            if (!video.videoWidth || !video.videoHeight) {
+                showMessage('❌ 摄像头画面不可用', 'error');
+                return;
+            }
+
+            // 设置canvas尺寸
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+
+            // 绘制当前帧
+            ctx.drawImage(video, 0, 0);
+
+            // 转换为图片并下载
+            canvas.toBlob(function(blob) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `证件照_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.jpg`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                showMessage('📸 照片已保存到下载文件夹', 'success');
+            }, 'image/jpeg', 0.9);
+        }
+
+        // 更新状态
+        function updateStatus(message) {
+            statusCard.innerHTML = `<strong>状态：</strong>${message}`;
+        }
+
+        // 显示消息
+        function showMessage(message, type) {
+            messageArea.textContent = message;
+            messageArea.className = `message-area message-${type}`;
+            messageArea.style.display = 'block';
+
+            // 5秒后自动隐藏
+            setTimeout(() => {
+                messageArea.style.display = 'none';
+            }, 5000);
+        }
+
+        // 检查浏览器支持
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            showMessage('❌ 您的浏览器不支持摄像头功能，请使用Chrome、Firefox或Edge浏览器', 'error');
+            startBtn.disabled = true;
+        }
+
+        // 页面加载完成
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('本地证件照检测系统已加载');
+            updateStatus('💡 点击"开始检测"启动摄像头');
+        });
+    </script>
+</body>
+</html>

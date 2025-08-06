@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>人脸检测测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #f0f0f0;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+        }
+        .video-container {
+            position: relative;
+            display: inline-block;
+            margin-right: 20px;
+        }
+        #video {
+            width: 400px;
+            height: 300px;
+            border: 2px solid #333;
+        }
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 400px;
+            height: 300px;
+            pointer-events: none;
+        }
+        .info {
+            display: inline-block;
+            vertical-align: top;
+            width: 300px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        .btn {
+            background: #007bff;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        .status {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .status.good { background: #d4edda; color: #155724; }
+        .status.warning { background: #fff3cd; color: #856404; }
+        .status.error { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 人脸检测实时测试</h1>
+        
+        <div class="video-container">
+            <video id="video" autoplay playsinline></video>
+            <canvas id="overlay"></canvas>
+        </div>
+        
+        <div class="info">
+            <button id="startBtn" class="btn">开始检测</button>
+            <button id="stopBtn" class="btn" disabled>停止检测</button>
+            
+            <div id="faceStatus" class="status">等待开始检测</div>
+            
+            <h3>📊 检测信息</h3>
+            <div id="detectionInfo">
+                <p><strong>人脸中心:</strong> <span id="faceCenter">--</span></p>
+                <p><strong>图像中心:</strong> <span id="imageCenter">--</span></p>
+                <p><strong>水平偏移:</strong> <span id="horizontalOffset">--</span></p>
+                <p><strong>垂直偏移:</strong> <span id="verticalOffset">--</span></p>
+                <p><strong>水平居中:</strong> <span id="horizontalStatus">--</span></p>
+                <p><strong>垂直居中:</strong> <span id="verticalStatus">--</span></p>
+            </div>
+            
+            <h3>🎯 判定标准</h3>
+            <p>水平容忍度: 8%</p>
+            <p>垂直容忍度: 10%</p>
+            <p>✅ 合格: 偏移≤容忍度</p>
+            <p>❌ 不合格: 偏移>容忍度</p>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const overlay = document.getElementById('overlay');
+        const ctx = overlay.getContext('2d');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        
+        let stream = null;
+        let isDetecting = false;
+        let detectionInterval = null;
+
+        startBtn.addEventListener('click', startDetection);
+        stopBtn.addEventListener('click', stopDetection);
+
+        async function startDetection() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 400, height: 300 }
+                });
+                
+                video.srcObject = stream;
+                overlay.width = 400;
+                overlay.height = 300;
+                
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                isDetecting = true;
+                
+                document.getElementById('imageCenter').textContent = '(200, 150)';
+                
+                // 开始检测循环
+                detectionInterval = setInterval(detectFace, 200);
+                
+                updateStatus('检测已开始', 'good');
+                
+            } catch (error) {
+                updateStatus('无法启动摄像头: ' + error.message, 'error');
+            }
+        }
+
+        function stopDetection() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+            
+            if (detectionInterval) {
+                clearInterval(detectionInterval);
+            }
+            
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            isDetecting = false;
+            
+            ctx.clearRect(0, 0, overlay.width, overlay.height);
+            updateStatus('检测已停止', 'warning');
+        }
+
+        function detectFace() {
+            if (!isDetecting) return;
+            
+            // 创建临时canvas来分析视频帧
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCanvas.width = 400;
+            tempCanvas.height = 300;
+            
+            // 绘制当前视频帧
+            tempCtx.drawImage(video, 0, 0, 400, 300);
+            
+            // 获取图像数据
+            const imageData = tempCtx.getImageData(0, 0, 400, 300);
+            const data = imageData.data;
+            
+            // 简化的人脸检测：寻找肤色像素的重心
+            let skinPixels = [];
+            
+            // 扫描图像寻找肤色
+            for (let y = 0; y < 300; y += 4) {
+                for (let x = 0; x < 400; x += 4) {
+                    const idx = (y * 400 + x) * 4;
+                    const r = data[idx];
+                    const g = data[idx + 1];
+                    const b = data[idx + 2];
+                    
+                    if (isSkinColor(r, g, b)) {
+                        skinPixels.push({x: x, y: y});
+                    }
+                }
+            }
+            
+            if (skinPixels.length < 20) {
+                updateStatus('未检测到人脸', 'error');
+                clearDetectionInfo();
+                ctx.clearRect(0, 0, overlay.width, overlay.height);
+                return;
+            }
+            
+            // 计算肤色像素的重心
+            let centerX = 0;
+            let centerY = 0;
+            
+            for (let pixel of skinPixels) {
+                centerX += pixel.x;
+                centerY += pixel.y;
+            }
+            
+            centerX /= skinPixels.length;
+            centerY /= skinPixels.length;
+            
+            // 计算边界框
+            let minX = Math.min(...skinPixels.map(p => p.x));
+            let maxX = Math.max(...skinPixels.map(p => p.x));
+            let minY = Math.min(...skinPixels.map(p => p.y));
+            let maxY = Math.max(...skinPixels.map(p => p.y));
+            
+            const faceWidth = (maxX - minX) * 1.5;
+            const faceHeight = (maxY - minY) * 1.8;
+            
+            const faceX = centerX - faceWidth / 2;
+            const faceY = centerY - faceHeight / 2;
+            
+            // 分析位置
+            analyzePosition(centerX, centerY, faceX, faceY, faceWidth, faceHeight);
+        }
+
+        function isSkinColor(r, g, b) {
+            // 简单的肤色检测
+            return (r > 95 && g > 40 && b > 20 && 
+                   Math.max(r, g, b) - Math.min(r, g, b) > 15 &&
+                   Math.abs(r - g) > 15 && r > g && r > b);
+        }
+
+        function analyzePosition(faceCenterX, faceCenterY, faceX, faceY, faceWidth, faceHeight) {
+            const imageCenterX = 200;
+            const imageCenterY = 150;
+            
+            // 计算偏移
+            const horizontalOffset = Math.abs(faceCenterX - imageCenterX) / 400;
+            const verticalOffset = Math.abs(faceCenterY - imageCenterY) / 300;
+            
+            // 判定标准（简化为对错）
+            const horizontalTolerance = 0.08;  // 8%
+            const verticalTolerance = 0.10;    // 10%
+
+            // 简单判定（只有对错）
+            const horizontalOK = horizontalOffset <= horizontalTolerance;
+            const verticalOK = verticalOffset <= verticalTolerance;
+
+            // 更新显示
+            document.getElementById('faceCenter').textContent =
+                `(${faceCenterX.toFixed(1)}, ${faceCenterY.toFixed(1)})`;
+            document.getElementById('horizontalOffset').textContent =
+                `${(horizontalOffset * 100).toFixed(1)}%`;
+            document.getElementById('verticalOffset').textContent =
+                `${(verticalOffset * 100).toFixed(1)}%`;
+            document.getElementById('horizontalStatus').textContent = horizontalOK ? '✅ 居中' : '❌ 偏移';
+            document.getElementById('verticalStatus').textContent = verticalOK ? '✅ 居中' : '❌ 偏移';
+            
+            // 绘制人脸框
+            ctx.clearRect(0, 0, overlay.width, overlay.height);
+            
+            // 选择颜色（简化）
+            const color = (horizontalOK && verticalOK) ? 'green' : 'red';
+            
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            ctx.strokeRect(faceX, faceY, faceWidth, faceHeight);
+            
+            // 绘制中心点
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(faceCenterX, faceCenterY, 5, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // 绘制图像中心点
+            ctx.fillStyle = 'blue';
+            ctx.beginPath();
+            ctx.arc(imageCenterX, imageCenterY, 3, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // 更新状态
+            const overall = (horizontalOK && verticalOK) ? 'good' : 'error';
+            const horizontalText = horizontalOK ? '✅' : '❌';
+            const verticalText = verticalOK ? '✅' : '❌';
+            updateStatus(`检测到人脸 - 水平:${horizontalText} 垂直:${verticalText}`, overall);
+        }
+
+        function updateStatus(message, type) {
+            const statusEl = document.getElementById('faceStatus');
+            statusEl.textContent = message;
+            statusEl.className = `status ${type}`;
+        }
+
+        function clearDetectionInfo() {
+            document.getElementById('faceCenter').textContent = '--';
+            document.getElementById('horizontalOffset').textContent = '--';
+            document.getElementById('verticalOffset').textContent = '--';
+            document.getElementById('horizontalStatus').textContent = '--';
+            document.getElementById('verticalStatus').textContent = '--';
+        }
+    </script>
+</body>
+</html>

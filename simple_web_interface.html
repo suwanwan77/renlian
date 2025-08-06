@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>证件照检测系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(45deg, #2196F3, #21CBF3);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: flex;
+            min-height: 600px;
+        }
+
+        .camera-section {
+            flex: 2;
+            padding: 30px;
+            background: #f8f9fa;
+        }
+
+        .detection-section {
+            flex: 1;
+            padding: 30px;
+            background: white;
+            border-left: 2px solid #e9ecef;
+        }
+
+        .camera-container {
+            position: relative;
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        #camera-feed {
+            width: 100%;
+            height: 400px;
+            object-fit: cover;
+            display: none;
+        }
+
+        .camera-placeholder {
+            width: 100%;
+            height: 400px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+            font-size: 1.2em;
+            background: #f0f0f0;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(76, 175, 80, 0.4);
+        }
+
+        .btn-danger {
+            background: linear-gradient(45deg, #f44336, #da190b);
+            color: white;
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(244, 67, 54, 0.4);
+        }
+
+        .btn-warning {
+            background: linear-gradient(45deg, #ff9800, #f57c00);
+            color: white;
+        }
+
+        .btn-warning:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 152, 0, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .detection-results {
+            margin-bottom: 30px;
+        }
+
+        .detection-results h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .status-card {
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border-left: 5px solid;
+        }
+
+        .status-good {
+            background: #e8f5e8;
+            border-color: #4CAF50;
+            color: #2e7d32;
+        }
+
+        .status-warning {
+            background: #fff3e0;
+            border-color: #ff9800;
+            color: #ef6c00;
+        }
+
+        .status-error {
+            background: #ffebee;
+            border-color: #f44336;
+            color: #c62828;
+        }
+
+        .status-info {
+            background: #e3f2fd;
+            border-color: #2196F3;
+            color: #1565c0;
+        }
+
+        .suggestions {
+            margin-top: 20px;
+        }
+
+        .suggestions h4 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .suggestion-item {
+            background: #f8f9fa;
+            padding: 10px 15px;
+            margin: 5px 0;
+            border-radius: 5px;
+            border-left: 3px solid #2196F3;
+        }
+
+        .compliance-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 15px 0;
+        }
+
+        .indicator-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .indicator-good { background: #4CAF50; }
+        .indicator-bad { background: #f44336; }
+
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 15px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            transition: width 0.3s ease;
+            border-radius: 10px;
+        }
+
+        .message-area {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .message-success {
+            background: #e8f5e8;
+            color: #2e7d32;
+            border: 1px solid #4CAF50;
+        }
+
+        .message-error {
+            background: #ffebee;
+            color: #c62828;
+            border: 1px solid #f44336;
+        }
+
+        .message-warning {
+            background: #fff3e0;
+            color: #ef6c00;
+            border: 1px solid #ff9800;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+            }
+            
+            .detection-section {
+                border-left: none;
+                border-top: 2px solid #e9ecef;
+            }
+            
+            .controls {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .btn {
+                width: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎯 证件照检测系统</h1>
+            <p>AI智能检测，确保证件照符合规范要求</p>
+        </div>
+
+        <div class="main-content">
+            <!-- 摄像头区域 -->
+            <div class="camera-section">
+                <div class="camera-container">
+                    <img id="camera-feed" alt="摄像头画面">
+                    <div id="camera-placeholder" class="camera-placeholder">
+                        📷 点击"开始检测"启动摄像头
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <button id="start-btn" class="btn btn-primary">🚀 开始检测</button>
+                    <button id="stop-btn" class="btn btn-danger" disabled>⏹️ 停止检测</button>
+                    <button id="capture-btn" class="btn btn-warning" disabled>📸 拍照</button>
+                </div>
+            </div>
+
+            <!-- 检测结果区域 -->
+            <div class="detection-section">
+                <div class="detection-results">
+                    <h3>📊 检测结果</h3>
+                    
+                    <div id="status-card" class="status-card status-info">
+                        <strong>状态：</strong>等待开始检测
+                    </div>
+
+                    <div class="compliance-indicator">
+                        <span><strong>合规进度：</strong></span>
+                        <div class="progress-bar">
+                            <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+                        </div>
+                        <span id="progress-text">0/3</span>
+                    </div>
+
+                    <div id="details-section" style="display: none;">
+                        <h4>📋 详细检测项目</h4>
+                        <div class="compliance-indicator">
+                            <span class="indicator-dot indicator-bad" id="centered-indicator"></span>
+                            <span>人脸居中</span>
+                        </div>
+                        <div class="compliance-indicator">
+                            <span class="indicator-dot indicator-bad" id="size-indicator"></span>
+                            <span>尺寸合适</span>
+                        </div>
+                        <div class="compliance-indicator">
+                            <span class="indicator-dot indicator-bad" id="background-indicator"></span>
+                            <span>背景规范</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="suggestions">
+                    <h4>💡 改进建议</h4>
+                    <div id="suggestions-list">
+                        <div class="suggestion-item">请点击"开始检测"开始检测</div>
+                    </div>
+                </div>
+
+                <div id="message-area" class="message-area"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM元素
+        const startBtn = document.getElementById('start-btn');
+        const stopBtn = document.getElementById('stop-btn');
+        const captureBtn = document.getElementById('capture-btn');
+        const cameraFeed = document.getElementById('camera-feed');
+        const cameraPlaceholder = document.getElementById('camera-placeholder');
+        const statusCard = document.getElementById('status-card');
+        const progressFill = document.getElementById('progress-fill');
+        const progressText = document.getElementById('progress-text');
+        const detailsSection = document.getElementById('details-section');
+        const suggestionsList = document.getElementById('suggestions-list');
+        const messageArea = document.getElementById('message-area');
+
+        // 状态变量
+        let isDetecting = false;
+        let updateInterval = null;
+
+        // 按钮事件
+        startBtn.addEventListener('click', startDetection);
+        stopBtn.addEventListener('click', stopDetection);
+        captureBtn.addEventListener('click', capturePhoto);
+
+        // 开始检测
+        async function startDetection() {
+            try {
+                const response = await fetch('/api/start');
+                const result = await response.json();
+
+                if (result.success) {
+                    isDetecting = true;
+                    startBtn.disabled = true;
+                    stopBtn.disabled = false;
+                    captureBtn.disabled = false;
+                    cameraPlaceholder.style.display = 'none';
+                    cameraFeed.style.display = 'block';
+                    updateStatus('检测已开始', 'info');
+                    hideMessage();
+
+                    // 开始定期更新
+                    updateInterval = setInterval(updateData, 200);
+                } else {
+                    showMessage(`❌ ${result.message}`, 'error');
+                }
+            } catch (error) {
+                showMessage(`❌ 启动检测失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 停止检测
+        async function stopDetection() {
+            try {
+                const response = await fetch('/api/stop');
+                const result = await response.json();
+
+                isDetecting = false;
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+                captureBtn.disabled = true;
+                cameraFeed.style.display = 'none';
+                cameraPlaceholder.style.display = 'flex';
+                cameraPlaceholder.textContent = '📷 点击"开始检测"启动摄像头';
+                updateStatus('检测已停止', 'info');
+                resetDetectionResults();
+
+                // 停止更新
+                if (updateInterval) {
+                    clearInterval(updateInterval);
+                    updateInterval = null;
+                }
+            } catch (error) {
+                showMessage(`❌ 停止检测失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 拍照
+        async function capturePhoto() {
+            try {
+                const response = await fetch('/api/capture');
+                const result = await response.json();
+
+                if (result.success) {
+                    showMessage(`🎉 ${result.message}\n评分：${result.score}/100\n${result.summary}`, 'success');
+                } else {
+                    if (result.issues) {
+                        const issues = result.issues.join('\n• ');
+                        showMessage(`⚠️ ${result.message}\n需要改进的地方：\n• ${issues}`, 'warning');
+                    } else {
+                        showMessage(`❌ ${result.message}`, 'error');
+                    }
+                }
+            } catch (error) {
+                showMessage(`❌ 拍照失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 更新数据
+        async function updateData() {
+            if (!isDetecting) return;
+
+            try {
+                const response = await fetch('/api/status');
+                const data = await response.json();
+
+                if (data.status === 'running' && data.frame) {
+                    // 更新摄像头画面
+                    cameraFeed.src = 'data:image/jpeg;base64,' + data.frame;
+
+                    // 更新检测结果
+                    if (data.detection) {
+                        updateDetectionResults(data.detection);
+                    }
+                } else if (data.status === 'stopped') {
+                    // 检测已停止
+                    stopDetection();
+                }
+            } catch (error) {
+                console.error('更新数据失败:', error);
+            }
+        }
+
+        // 更新检测结果
+        function updateDetectionResults(detection) {
+            // 更新状态卡片
+            updateStatus(detection.message, detection.status);
+
+            // 更新进度条
+            const progress = (detection.details.compliant_count / detection.details.total_count) * 100;
+            progressFill.style.width = progress + '%';
+            progressText.textContent = `${detection.details.compliant_count}/${detection.details.total_count}`;
+
+            // 更新详细检测项目
+            if (detection.details.compliant_count !== undefined) {
+                detailsSection.style.display = 'block';
+                updateIndicator('centered-indicator', detection.details.centered);
+                updateIndicator('size-indicator', detection.details.size_good);
+                updateIndicator('background-indicator', detection.details.background_good);
+            }
+
+            // 更新建议
+            updateSuggestions(detection.suggestions);
+
+            // 更新拍照按钮状态
+            if (detection.is_compliant) {
+                captureBtn.className = 'btn btn-primary';
+                captureBtn.textContent = '📸 拍照 (可拍摄)';
+            } else {
+                captureBtn.className = 'btn btn-warning';
+                captureBtn.textContent = '📸 拍照 (需调整)';
+            }
+        }
+
+        function updateStatus(message, status) {
+            statusCard.innerHTML = `<strong>状态：</strong>${message}`;
+            statusCard.className = 'status-card';
+
+            switch(status) {
+                case 'no_face':
+                case 'multiple_faces':
+                case 'error':
+                    statusCard.classList.add('status-error');
+                    break;
+                case 'detected':
+                    // 根据是否合规选择颜色
+                    if (message.includes('3/3')) {
+                        statusCard.classList.add('status-good');
+                    } else {
+                        statusCard.classList.add('status-warning');
+                    }
+                    break;
+                default:
+                    statusCard.classList.add('status-info');
+            }
+        }
+
+        function updateIndicator(id, isGood) {
+            const indicator = document.getElementById(id);
+            indicator.className = 'indicator-dot ' + (isGood ? 'indicator-good' : 'indicator-bad');
+        }
+
+        function updateSuggestions(suggestions) {
+            suggestionsList.innerHTML = '';
+            suggestions.forEach(suggestion => {
+                const item = document.createElement('div');
+                item.className = 'suggestion-item';
+                item.textContent = suggestion;
+                suggestionsList.appendChild(item);
+            });
+        }
+
+        function resetDetectionResults() {
+            detailsSection.style.display = 'none';
+            progressFill.style.width = '0%';
+            progressText.textContent = '0/3';
+            suggestionsList.innerHTML = '<div class="suggestion-item">请点击"开始检测"开始检测</div>';
+        }
+
+        function showMessage(message, type) {
+            messageArea.textContent = message;
+            messageArea.className = `message-area message-${type}`;
+            messageArea.style.display = 'block';
+
+            // 5秒后自动隐藏
+            setTimeout(hideMessage, 5000);
+        }
+
+        function hideMessage() {
+            messageArea.style.display = 'none';
+        }
+
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('证件照检测系统已加载');
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试页面</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .status {
+            padding: 20px;
+            background: #e8f5e8;
+            border: 1px solid #4CAF50;
+            border-radius: 8px;
+            color: #2e7d32;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .btn {
+            background: #4CAF50;
+            color: white;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            display: block;
+            margin: 20px auto;
+        }
+        .btn:hover {
+            background: #45a049;
+        }
+        .info {
+            background: #f0f0f0;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 证件照检测系统测试页面</h1>
+        
+        <div class="status">
+            ✅ 页面加载成功！如果您能看到这个页面，说明浏览器工作正常。
+        </div>
+        
+        <div class="info">
+            <h3>📋 可用的页面版本：</h3>
+            <p><strong>1. 完整版本：</strong> local_camera_app.html - 包含16项检测条件</p>
+            <p><strong>2. 独立版本：</strong> standalone_camera_test.html - 功能丰富的独立版</p>
+            <p><strong>3. 简化版本：</strong> 基础的摄像头检测功能</p>
+        </div>
+        
+        <button class="btn" onclick="openFullVersion()">🚀 打开完整版检测系统</button>
+        <button class="btn" onclick="openStandaloneVersion()">📱 打开独立版检测系统</button>
+        <button class="btn" onclick="testCamera()">📷 测试摄像头权限</button>
+        
+        <div id="result" style="margin-top: 20px;"></div>
+    </div>
+
+    <script>
+        function openFullVersion() {
+            // 尝试打开完整版本
+            window.open('local_camera_app.html', '_blank');
+            document.getElementById('result').innerHTML = 
+                '<div class="status">🌟 正在打开完整版检测系统...</div>';
+        }
+        
+        function openStandaloneVersion() {
+            // 尝试打开独立版本
+            window.open('standalone_camera_test.html', '_blank');
+            document.getElementById('result').innerHTML = 
+                '<div class="status">📱 正在打开独立版检测系统...</div>';
+        }
+        
+        async function testCamera() {
+            const resultDiv = document.getElementById('result');
+            
+            try {
+                resultDiv.innerHTML = '<div class="info">📷 正在请求摄像头权限...</div>';
+                
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                
+                resultDiv.innerHTML = `
+                    <div class="status">
+                        ✅ 摄像头权限获取成功！<br>
+                        现在可以正常使用证件照检测功能了。
+                    </div>
+                `;
+                
+                // 停止摄像头流
+                stream.getTracks().forEach(track => track.stop());
+                
+            } catch (error) {
+                let errorMessage = '';
+                if (error.name === 'NotAllowedError') {
+                    errorMessage = '❌ 摄像头权限被拒绝。请在浏览器设置中允许摄像头访问。';
+                } else if (error.name === 'NotFoundError') {
+                    errorMessage = '❌ 未找到摄像头设备。请检查摄像头是否连接。';
+                } else {
+                    errorMessage = `❌ 摄像头访问失败: ${error.message}`;
+                }
+                
+                resultDiv.innerHTML = `
+                    <div style="background: #ffebee; color: #c62828; padding: 15px; border-radius: 8px;">
+                        ${errorMessage}
+                    </div>
+                `;
+            }
+        }
+        
+        // 页面加载完成后显示信息
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('测试页面加载完成');
+            
+            // 检查浏览器支持
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                document.getElementById('result').innerHTML = `
+                    <div style="background: #fff3e0; color: #ef6c00; padding: 15px; border-radius: 8px;">
+                        ⚠️ 您的浏览器不支持摄像头功能。请使用Chrome、Firefox或Edge浏览器。
+                    </div>
+                `;
+            }
+        });
+    </script>
+</body>
+</html>
